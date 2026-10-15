@@ -4,6 +4,27 @@ A fast and friendly Rust TUI for managing desktop QEMU/KVM virtual machines — 
 
 ### Changelog
 
+**v1.5.0**
+- **Virtual Disk Resize** (thanks @HenriqueCrj, #94): New **Resize Storage** management action grows a VM's raw or qcow2 system disk in place with `qemu-img resize` — with a disk picker for multi-disk VMs, refusing to shrink, to touch physical disks or firmware images, or to resize a running VM; expand the guest partition afterwards
+- **Fix Duplicated Disks in VM Info** (thanks @adonespitogo, #86): Disk parsing is scoped to the default boot invocation of `launch.sh`, so drives from the `--install`/`--cdrom` branches no longer show up as duplicates or literal `$2` paths
+- **Fix VMs on a Managed Network Losing Connectivity** (thanks @adonespitogo, #87): `net-up.sh` now tells NetworkManager to leave vm-curator's bridges and tap devices unmanaged, so it can no longer silently detach a VM's tap from the bridge
+- **Find `qemu-bridge-helper` on NixOS** (thanks @pimkoter, #89): The bridge-helper lookup also checks `/run/wrappers/bin`
+- **UEFI Firmware Detection Without libvirt (NixOS)**: Firmware lookup now falls back to the edk2 images QEMU bundles in its own data directory (`qemu-system-x86_64 -L help`), so UEFI and Windows 11 VMs boot on a plain NixOS host without `virtualisation.libvirtd`; a new `VM_CURATOR_OVMF_DIR` variable overrides auto-detection anywhere
+- **Fix `OVMF_VARS.fd: Permission denied` on NixOS**: The per-VM UEFI variables copy inherited the Nix store's read-only mode; generated scripts now `chmod u+w` it, and launching repairs VMs created before the fix
+- **Single-GPU Passthrough Setup for NixOS**: The one-time setup writes a self-contained Nix module to `~/.config/vm-curator/single-gpu-vfio.nix` with import/rebuild instructions instead of dropping files in `/etc/modprobe.d` and hunting for an initramfs tool; it also offers to remove stray files from an earlier run
+- **Fix Single-GPU Start Script Not Killing niri/Hyprland**: Both compositors are now matched (`Hyprland` is capitalised), so the GPU driver can actually unload on those desktops
+- **Per-VM Launch Log**: Every launch writes `<vm>/qemu.log` (timestamp, exact command, and everything QEMU prints for the life of the VM; previous run kept as `qemu.log.old`), and launch failures now point at it
+- **Fix Generated Scripts Not Executable on NixOS**: All generated scripts use `#!/usr/bin/env bash`, so running `./launch.sh` by hand and the sudo-executed network and single-GPU scripts work where `/bin/bash` doesn't exist
+- **SMB Shared Folders for Windows Guests** (thanks @ahmutkadim, #101): Press `m` on a shared folder to switch it to QEMU's built-in SMB server — the guest opens `\\10.0.2.4\qemu` with no driver install (Windows-profile VMs default to it); needs the `samba` package on the host and user-mode networking
+- **Fix Create/Edit Network Form Hiding How to Save** (thanks @sae-lco, #100): The form gains a `[ Save ] [ Cancel ]` button row (Enter activates), and its help text wraps and stays visible on narrow or short terminals instead of clipping off the `[s] Save` hint
+- **Document How to Swap Floppies/CDs During an Install** (thanks @Revali25, #99): The Boot Options screen and the README now explain QEMU's monitor tab (`View → compatmonitor0`, then `change floppy0 <img>`) for multi-disk installs
+- **Fix RPM Installing a Headless QEMU** (thanks @Revali25, #98): The RPM now depends on `qemu-system-x86` (not `-core`) so Fedora gets the display and audio modules; both packages declare the optional tools as weak dependencies, and the Change Display screen names the package to install when QEMU has no windowed backend
+- **QEMU Windows Titled After the VM** (thanks @jeffsauer, #96): Launch scripts pass `-name` with the VM directory name, so windows are titled `QEMU (<vm-dir>)` and window-manager rules can target each VM; existing VMs are patched on next launch
+- **Fix Haiku Installer Seeing No Disk** (thanks @jeffsauer, #93): The Haiku profile now attaches the disk via AHCI instead of virtio-blk, which Haiku's installer doesn't enumerate; existing Haiku VMs can switch `if=virtio` to `if=ide` in `launch.sh`
+- **Fix Single-GPU Start Script Failing to Unload the Driver** (thanks @ProgrammerManSudjo, #92; also #64, #75): `single-gpu-start.sh` now waits for the display server to exit, sweeps processes holding `/dev/dri`, `/dev/kfd` or `/dev/nvidia*` with escalating signals, and retries the module unload — instead of a fixed sleep and a single attempt. Failures print real diagnostics; regenerate scripts with `g` in Single GPU Setup
+- **Fix GPU Shown Under the Wrong Name** (thanks @ProgrammerManSudjo, #91): Device names now come from the host's `pci.ids` (what `lspci` prints) with a corrected built-in fallback, so an RTX 3060 is no longer labelled a 3060 Ti
+- **Overhaul Multi-GPU Passthrough VFIO Binding** (thanks @travbp, #25): Binds can no longer hang silently — every unbind is timeout-guarded, GPUs get a compositor-release step, the script refuses to take the GPU driving your desktop, IOMMU-group siblings are auto-included, and all diagnostics land in `passthrough.log` in the VM folder
+
 **v1.4.0**
 - **Physical Disk Passthrough as Boot Device** (#80): Pass whole NVMe/SATA/USB disks straight through to guests — a new **Physical Disk** mode in the creation wizard (with a safety-filtered picker that excludes the host system disk, mounted disks, and LVM/swap members) and a **Passthrough Disks** management screen for existing VMs, with per-disk boot index; USB passthrough gains a boot-index option too. Also fixes a latent bug where Fedora's qcow2 OVMF firmware could be mistaken for the VM's disk — letting Reset VM delete it
 - **Virtual Network Manager** (#53): Create, edit, start/stop, and delete managed **NAT** or **Isolated** (host-only) networks from the new Networks screen (`n`), with configurable subnets and built-in DHCP — ideal for multi-VM labs. Host changes run only via inspectable generated `net-up.sh`/`net-down.sh` scripts with explicit sudo; managed networks appear in the per-VM bridge picker, and launching against a stopped network gives a clear error
@@ -16,10 +37,6 @@ A fast and friendly Rust TUI for managing desktop QEMU/KVM virtual machines — 
 - **Fix USB Passthrough Launch Handling** (#66): Launching from the TUI no longer passes USB QEMU flags as shell options `launch.sh` can't parse — the USB section saved in the script is the single source of truth
 - **Fix UEFI Boot Delays from Stale NVRAM Entries** (#66): Normal UEFI boots now pin the disk first (`-boot strict=on` + virtio `bootindex=0`), so guests that once registered PXE/HTTP boot entries stop waiting on network boot every start
 - **Keep Management Screens Open When Saving Fails** (#66): A failed save from the USB/PCI/Shared Folders unsaved-changes prompt no longer closes the screen and discards your selections
-
-**v1.2.3**
-- **Hide-KVM Toggle for Single-GPU Passthrough** (#71): The hypervisor-hiding CPU flags (`kvm=off,hv_vendor_id=…`) previously emitted only for NVIDIA are now a per-VM toggle (`[h]` in the Single GPU Setup screen) that defaults **on for AMD too** — fixes Code 43 / black screen in Windows guests on modern AMD cards like the RX 9070 XT; regenerate scripts to apply
-- **Fix App Quitting When Typing 'q' in Settings** (#72): Editing a Settings value containing `q` (e.g. a path like `~/qemu-vms`) no longer quits the app — `q` still quits when just browsing
 
 [Full changelog](CHANGELOG.md)
 
@@ -80,8 +97,8 @@ A fast and friendly Rust TUI for managing desktop QEMU/KVM virtual machines — 
 - **Virtual Network Manager** (`n` on the main menu): create, edit, start/stop, and delete managed NAT or Isolated (host-only) networks with configurable subnets and built-in DHCP — ideal for multi-VM lab topologies. Host changes run via inspectable generated `net-up.sh`/`net-down.sh` scripts with explicit sudo
 
 **Shared Folders**
-- Share host directories with VMs using virtio-9p
-- Add, remove, and edit shared folders from the management menu
+- Share host directories with VMs using virtio-9p, or QEMU's built-in SMB server for guests without a 9p driver (Windows) — the guest opens `\\10.0.2.4\qemu` directly
+- Add, remove, and switch folders between 9p and SMB from the management menu; per-OS mount instructions shown in-app
 - Automatic mount tag generation
 
 **Clipboard Sharing (SPICE)**
@@ -209,7 +226,7 @@ The binary will be at `target/release/vm-curator`.
 - **Required**: QEMU (`qemu-system-*` binaries), qemu-img (for disk creation and snapshots), libudev
 - **Build**: a recent Rust stable toolchain (see `rust-toolchain.toml`), libudev-dev (Debian/Ubuntu) or systemd-libs (Arch/Fedora)
 - **Optional**:
-  - OVMF/edk2 — UEFI boot support (`edk2-ovmf` on Arch, `ovmf` on Debian/Ubuntu)
+  - OVMF/edk2 — UEFI boot support (`edk2-ovmf` on Arch, `ovmf` on Debian/Ubuntu); not needed where QEMU's bundled edk2 firmware is used (e.g. NixOS)
   - swtpm — TPM 2.0 emulation (required for Windows 11 VMs)
   - virt-viewer — SPICE-app display backend
   - passt — passt network backend
@@ -252,6 +269,19 @@ vm-curator snapshot windows-95 delete my-snapshot
 vm-curator emulators
 ```
 
+
+#### Swapping Floppies or CDs During an Install
+
+Multi-disk installs (MS-DOS, Windows 3.1/95 on floppies, multi-CD sets) need the next image swapped in while the VM is running. That happens in QEMU's own monitor, which the default GTK display exposes as a tab: in the QEMU window open **View → compatmonitor0** and type
+
+```
+change floppy0 /path/to/disk2.img      # next floppy
+change ide1-cd0 /path/to/disc2.iso     # next CD-ROM
+eject floppy0                          # remove the floppy
+info block                             # list drive names if yours differ
+```
+
+then switch back to the **VGA** tab and continue in the guest. Start the first disk from **Boot Options → Boot with floppy image** (or **Boot with custom ISO**); the Boot Options screen shows this tip too. The monitor tab is a GTK display feature — with SDL use Ctrl+Alt+2 to reach the monitor and Ctrl+Alt+1 to return.
 ### Key Bindings
 
 #### Main Menu
@@ -282,7 +312,7 @@ vm-curator emulators
 | `Esc` | Back |
 
 Management menu options:
-- Boot Options (normal, install, custom ISO)
+- Boot Options (normal, install, custom ISO, recovery DMG, floppy image; shows how to swap media mid-install)
 - Snapshots
 - USB Passthrough
 - PCI Passthrough
@@ -294,6 +324,7 @@ Management menu options:
 - Change Display
 - 3D Acceleration toggle
 - Edit Notes
+- Resize Storage (grow the virtual disk)
 - Rename VM
 - Stop VM
 - Reset VM (recreate disk)
@@ -351,7 +382,8 @@ VMs are expected in your library directory (default `~/vm-space/`) with this str
 ~/vm-space/
 ├── windows-95/
 │   ├── launch.sh      # QEMU launch script (required)
-│   └── disk.qcow2     # Disk image (qcow2 recommended for snapshots)
+│   ├── disk.qcow2     # Disk image (qcow2 recommended for snapshots)
+│   └── qemu.log       # Output of the last launch (command + stdout/stderr); qemu.log.old = the one before
 ├── linux-debian/
 │   ├── launch.sh
 │   ├── disk.qcow2
@@ -427,9 +459,13 @@ facts = ["Fact 1", "Fact 2"]
 
 ### Dependencies
 
-- **Runtime**: QEMU, qemu-img, libudev
+- **Runtime**: QEMU with a windowed display backend, qemu-img, libudev. Distro packages split QEMU, so make sure you have the full one:
+  - Fedora/RHEL: `sudo dnf install qemu-system-x86 qemu-img edk2-ovmf swtpm` — `qemu-system-x86` (not `-core`) is what pulls in the GTK/SDL/SPICE display and audio modules; the RPM package depends on it
+  - Debian/Ubuntu: `sudo apt install qemu-system-x86 qemu-system-gui qemu-utils ovmf swtpm` — `qemu-system-gui` holds the display and audio backends and is only *recommended* by `qemu-system-x86`
+  - Arch: `sudo pacman -S qemu-desktop edk2-ovmf swtpm`
+  - If the Change Display screen offers only `vnc`/`none`, that's the sign QEMU was installed without its GUI modules
 - **Build**: a recent Rust stable toolchain (see `rust-toolchain.toml`), libudev-dev (Debian/Ubuntu) or systemd-libs (Arch)
-- **Optional**: OVMF/edk2 (UEFI), swtpm (Windows 11 TPM), virt-viewer (SPICE-app), passt (networking), dnsmasq + nftables/iptables (managed virtual networks), Looking Glass client (multi-GPU), polkit (bridge networking)
+- **Optional**: OVMF/edk2 (UEFI), swtpm (Windows 11 TPM), virt-viewer (SPICE-app), passt (networking), dnsmasq + nftables/iptables (managed virtual networks), Looking Glass client (multi-GPU), polkit (bridge networking), hwdata / pci.ids (exact PCI device names in the passthrough screens)
 
 ### Cross-Distribution Compatibility
 
@@ -437,12 +473,37 @@ VM Curator automatically detects OVMF/UEFI firmware as matched CODE+VARS pairs (
 - Arch Linux: `/usr/share/edk2/x64/OVMF_CODE.4m.fd`
 - Debian/Ubuntu: `/usr/share/OVMF/OVMF_CODE_4M.fd`
 - Fedora/RHEL: `/usr/share/edk2/ovmf/OVMF_CODE_4M.qcow2`
-- NixOS: Multiple search paths supported
+- NixOS and any other host without an FHS OVMF package: the edk2 firmware QEMU bundles in its own data directory (`qemu-system-x86_64 -L help`) — no libvirt required
 - And more...
+
+**Single-GPU passthrough on NixOS**: the one-time system setup (Settings → *Run Setup*) does not write to `/etc` or regenerate an initramfs on NixOS. It writes a ready-to-import module to `~/.config/vm-curator/single-gpu-vfio.nix` (IOMMU kernel params for your CPU, VFIO modules, `softdep`/`vfio_pci` options); copy it into your configuration repository, add it to `imports`, `nixos-rebuild switch`, reboot. The runtime `single-gpu-start.sh`/`-restore.sh` scripts work unchanged (they use `systemctl stop display-manager`, which is the NixOS unit name).
+
+To pin a specific firmware build, or on a host whose firmware lives somewhere unusual, set `VM_CURATOR_OVMF_DIR` to a directory containing a CODE+VARS pair (`OVMF_CODE*.fd`/`OVMF_VARS*.fd` or QEMU's `edk2-x86_64-code.fd`/`edk2-i386-vars.fd`). It is checked before every built-in path. On NixOS, for example: `VM_CURATOR_OVMF_DIR="${pkgs.OVMF.fd}/FV"`.
 
 ---
 
-### Contributing
+### Troubleshooting
+
+**`launch.sh` hangs at "Binding PCI devices to vfio-pci..."**
+
+Re-run with verbose output to see exactly which device hangs:
+
+```bash
+VM_CURATOR_DEBUG=1 ./launch.sh
+```
+
+The most common causes:
+
+1. **Active host driver on the GPU.** On hybrid laptops with a MUX switch, leaving both GPUs enabled means the host's `nvidia` driver is actively using the discrete GPU. Unbinding it then blocks in the kernel until the driver releases. Fix: disable the discrete GPU on the host (MUX off, or blacklist `nvidia`/`nouveau`, or early-bind via kernel cmdline `vfio-pci.ids=<vendor:device>`) before launching the VM.
+2. **IOMMU group has unbound siblings.** If the GPU and its audio function (or any other non-bridge device) share an IOMMU group, all of them must be passed through together. Open the PCI Passthrough screen (`p` from the VM management menu), select the GPU, and press `a` to auto-include every group sibling. vm-curator now does this automatically when you toggle a device, but VMs created with older builds may need the `a` keybinding once.
+
+To inspect your IOMMU group layout:
+
+```bash
+ls /sys/kernel/iommu_groups/*/devices
+```
+
+
 
 Contributions are welcome! If you find a bug or have an idea for an improvement, feel free to open an issue or submit a Pull Request.
 
