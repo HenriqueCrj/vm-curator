@@ -1,5 +1,10 @@
 # Changelog
 
+**2.0.0-dev.1 (unreleased)**
+
+- Added VirtIO memory blobs, configurable host memory windows and Vulkan through Venus in the creation wizard and VM management menu. Existing launch scripts require no migration.
+- **Breaking Rust API change** — Replace the boolean `WizardQemuConfig::gl_acceleration` field with `graphics` from `vm_curator::vm::graphics`. Use `Graphics::Off` for `false` and `Graphics::OpenGl` for `true`. For full struct literals, set `profile_gl_device: None` and `profile_primary_device: None` unless preserving a custom device. Read the current state with `config.graphics.enabled()`. To toggle acceleration and update the adapter and display together, call `config.change_graphics(Change::OpenGl)`. Use `Change::Venus` to toggle Vulkan. During launch script generation, accelerated modes default to VirtIO VGA, preserve explicit non-VGA GPUs alongside the selected VGA adapter, and fall back to SDL if the requested display is neither GTK nor SDL.
+
 **v1.4.0**
 - **Physical Disk Passthrough as Boot Device** (#80): Whole physical disks (NVMe, SATA/HDD, USB) can now be passed straight through to guests — both at creation time and on existing VMs — enabling near-native disk performance and booting existing bare-metal installs inside a VM.
   - The creation wizard's disk step gains a third mode, **Physical Disk**, with a dedicated picker that lists host disks (model, size, bus, stable `/dev/disk/by-id` path) and refuses — with the reason shown — the host system disk, anything mounted, swap members, and LVM/LUKS/RAID members. Selecting a disk requires an explicit typed confirmation naming the exact device; Enter and mouse clicks deliberately cancel.
