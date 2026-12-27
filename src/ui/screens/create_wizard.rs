@@ -2681,8 +2681,8 @@ fn get_field_notes(app: &App, focus: usize) -> String {
             Not for: Windows (no virtio 3D), retro OSes"
             .to_string(),
         QemuField::Blobs => "Host memory blobs for VirtIO GL. Enables OpenGL. Disabling blobs also disables Venus. Requires Linux 6.13+ on the host.".into(),
-        QemuField::Venus => "Vulkan via Venus. Enables VirtIO GL and memory blobs. Use only with trusted guests. Requires host Vulkan, Linux 6.13+ and virglrenderer 1.0+. Arch guests need vulkan-virtio.".into(),
-        QemuField::Hostmem => "VirtIO GPU host memory window. Use left/right to choose 256M to 8G. This is separate from guest RAM.".into(),
+        QemuField::Venus => "Vulkan via Venus. Enables VirtIO GL and memory blobs. Use only with trusted guests. Requires host Vulkan, Linux 6.13+ and virglrenderer 1.0+. The guest needs the Mesa Venus driver.".into(),
+        QemuField::Hostmem => "VirtIO GPU host memory window. Use left/right to choose 256M to 16G (default 8G). This is separate from guest RAM.".into(),
         QemuField::Uefi => format!(
             "UEFI boot mode for {}.\n\n\
             Modern boot firmware (vs legacy BIOS).\n\n\

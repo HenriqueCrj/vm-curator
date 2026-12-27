@@ -713,6 +713,7 @@ mod tests {
         .unwrap();
         for (change, expected) in [
             (Change::Venus, Some("8G")),
+            (Change::Resize(1), Some("16G")),
             (Change::Resize(1), Some("256M")),
             (Change::OpenGl, None),
         ] {

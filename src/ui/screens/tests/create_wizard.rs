@@ -170,7 +170,11 @@ fn host_memory_navigation_follows_blob_state() {
     assert_eq!(next_visible_field(14, &cfg, 1), 15);
     cfg.change_graphics(Change::Resize(1));
     cfg.change_graphics(Change::Venus);
+    assert_eq!(cfg.graphics.hostmem(), Some("16G"));
+    cfg.change_graphics(Change::Resize(1));
     assert_eq!(cfg.graphics.hostmem(), Some("256M"));
+    cfg.change_graphics(Change::Resize(-1));
+    assert_eq!(cfg.graphics.hostmem(), Some("16G"));
     cfg.change_graphics(Change::Blobs);
     assert!(!cfg.graphics.venus());
     assert_eq!(next_visible_field(16, &cfg, -1), 14);

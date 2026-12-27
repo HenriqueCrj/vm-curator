@@ -3,7 +3,7 @@ use anyhow::{ensure, Result};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const SIZES: [&str; 6] = ["256M", "512M", "1G", "2G", "4G", "8G"];
+const SIZES: [&str; 7] = ["256M", "512M", "1G", "2G", "4G", "8G", "16G"];
 const DEFAULT_SIZE: &str = "8G";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub enum Graphics {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostMemory(&'static str);
 
-// PCI BAR sizes are powers of two. Keep the six UI presets separate from
+// PCI BAR sizes are powers of two. Keep the UI presets separate from
 // imported sizes so toggling Venus never rounds a custom window to a preset.
 impl HostMemory {
     const UNITS: [&'static str; 7] = ["", "K", "M", "G", "T", "P", "E"];
