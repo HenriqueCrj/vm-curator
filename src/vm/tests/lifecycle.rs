@@ -978,3 +978,17 @@ fn test_disk_passthrough_coexists_with_usb_section() {
     assert_eq!(disks.len(), 1);
     assert_eq!(disks[0].bootindex, Some(2));
 }
+
+#[test]
+fn venus_survives_legacy_window_size_migration() {
+    use crate::vm::graphics::{current, edit, Change};
+    let script = "qemu-system-x86_64 \\\n  -vga std \\\n  -display gtk\n";
+    let (enabled, mode) = edit(&script.repeat(2), Change::Venus).unwrap();
+    assert_eq!(enabled.matches("-display gtk,gl=on").count(), 2);
+    assert_eq!(enabled.matches("venus=on").count(), 2);
+    let migrated = patch_window_size_override(&enabled).unwrap();
+    assert_eq!(current(&migrated), mode);
+    assert!(migrated.contains("VM_CURATOR_VIDEO_DEVICE=virtio-vga-gl,hostmem=8G,blob=on,venus=on"));
+    let (off, _) = edit(&migrated, Change::OpenGl).unwrap();
+    assert!(!off.contains("venus") && !off.contains("blob="));
+}
