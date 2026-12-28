@@ -1,5 +1,10 @@
 # Changelog
 
+**2.0.0-dev.1 (unreleased)**
+
+- Added VirtIO memory blobs, configurable host memory windows and Vulkan through Venus in the creation wizard and VM management menu. Existing launch scripts require no migration.
+- **Breaking Rust API change** — Replace the boolean `WizardQemuConfig::gl_acceleration` field with `graphics` from `vm_curator::vm::graphics`. Use `Graphics::Off` for `false` and `Graphics::OpenGl` for `true`. For full struct literals, set `profile_gl_device: None` and `profile_primary_device: None` unless preserving a custom device. Read the current state with `config.graphics.enabled()`. To toggle acceleration and update the adapter and display together, call `config.change_graphics(Change::OpenGl)`. Use `Change::Venus` to toggle Vulkan. During launch script generation, accelerated modes default to VirtIO VGA, preserve explicit non-VGA GPUs alongside the selected VGA adapter, and fall back to SDL if the requested display is neither GTK nor SDL.
+
 **v1.5.0**
 - Code contributions in this release from [@HenriqueCrj](https://github.com/HenriqueCrj), [@adonespitogo](https://github.com/adonespitogo) and [@pimkoter](https://github.com/pimkoter), plus the multi-GPU, single-GPU and NixOS work carried over from earlier branches — thank you all, and thanks to everyone who filed the issues fixed below.
 - **Virtual Disk Resize** (thanks @HenriqueCrj, #94): New **Resize Storage** action on the VM management screen grows a VM's system disk — raw or qcow2 — to a larger absolute size in GiB with `qemu-img resize`. It shows the disk path and current virtual capacity, presents a disk picker when a VM has several distinct system disks (repeated references to the same image are deduplicated), and refuses to shrink, to touch physical disks (`/dev/…` paths or block devices), firmware or media images, or a running VM; if the image's metadata cannot be inspected it fails closed. The guest's partition and filesystem still have to be expanded inside the VM afterwards — the status message reminds you. CI now installs `qemu-utils` and runs a real raw-image resize end to end.
