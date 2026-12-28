@@ -298,3 +298,20 @@ fn cycling_vga_back_to_none_restores_the_bundled_gpu() {
     assert_eq!(cfg.vga, "none");
     assert_eq!(generate(&cfg), original);
 }
+
+#[test]
+fn truncate_path_start_is_width_and_utf8_safe() {
+    assert_eq!(truncate_path_start("/a/b.img", 20), "/a/b.img");
+    assert_eq!(
+        truncate_path_start("/home/user/disk.img", 11),
+        "...disk.img"
+    );
+    assert_eq!(
+        truncate_path_start("/home/üser/dïsk.img", 11),
+        "...dïsk.img"
+    );
+    // Narrower than the ellipsis, down to zero width: no panic.
+    for width in 0..4 {
+        let _ = truncate_path_start("/home/üser/dïsk.img", width);
+    }
+}
